@@ -1,9 +1,12 @@
 (function () {
     let socket;
     let priceData = [];
-    const TIME_WINDOW = 5 * 60 * 1000; // 5 minutes in milliseconds
+    // Ventana visible: 24h de histórico + tiempo real
+    const HISTORY_WINDOW = 24 * 60 * 60 * 1000; // 24 horas
+    // Si quieres menos ventana visible, reduce este valor (p. ej. 6h)
+    const LIVE_WINDOW = HISTORY_WINDOW;
     let currentPrice = 0;
-    let initialPrice = null; // To calculate percentage change from session start
+    let initialPrice = null; // Precio de referencia del histórico cargado
 
     // DOM Elements
     const statusDot = document.getElementById('wsStatus');
@@ -33,9 +36,21 @@
         }
     }
 
-    function init() {
+    async function init() {
         setWsStatus('connecting');
-        // Connect to Binance WebSocket
+
+        // 1) Semilla de 24h: último close por minuto (klines)
+        try {
+            await fetchHistoricalData();
+        } catch (err) {
+            console.warn('No se pudo cargar histórico inicial:', err);
+        }
+
+        // 2) Conectar WebSocket para ticks en tiempo real
+        initSocket();
+    }
+
+    function initSocket() {
         socket = new WebSocket('wss://stream.binance.com:9443/ws/btcusdt@trade');
 
         socket.onopen = function () {
@@ -61,7 +76,7 @@
             });
 
             // Trim data (Time-based Window)
-            const cutoff = new Date().getTime() - TIME_WINDOW;
+            const cutoff = new Date().getTime() - LIVE_WINDOW;
             while (priceData.length > 0 && priceData[0].time.getTime() < cutoff) {
                 priceData.shift();
             }
@@ -78,6 +93,27 @@
             console.error("WebSocket Error:", error);
             setWsStatus('error');
         };
+    }
+
+    async function fetchHistoricalData() {
+        const limit = 1440; // 24h en intervalos de 1m
+        const url = `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=${limit}`;
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const klines = await res.json();
+
+        priceData = klines.map(k => ({
+            time: new Date(k[0]), // open time
+            price: parseFloat(k[4]) // close price
+        }));
+
+        if (priceData.length) {
+            initialPrice = priceData[0].price;
+            currentPrice = priceData[priceData.length - 1].price;
+            updatePriceDisplay(currentPrice);
+            updateChart();
+        }
     }
 
     function updatePriceDisplay(price) {
@@ -97,7 +133,7 @@
 
     // D3 Setup
     let svg, xScale, yScale, line, area, path, areaPath, xAxisGroup, yAxisGroup, currentDot, currentPriceLabel;
-    const margin = { top: 20, right: 80, bottom: 30, left: 20 }; // Increased right margin for price label
+    const margin = { top: 20, right: 80, bottom: 30, left: 30 }; // Más espacio a la izquierda para etiquetas
 
     function render(selector, initialData, { width, height }) {
         // Initial setup only
@@ -111,6 +147,23 @@
             .attr("height", height)
             .append("g")
             .attr("transform", `translate(${margin.left},${margin.top})`);
+
+        // Gradiente suave para el área (verde si sube, rojo si baja)
+        const defs = svg.append("defs");
+        const gradient = defs.append("linearGradient")
+            .attr("id", "priceGradient")
+            .attr("x1", "0%")
+            .attr("y1", "0%")
+            .attr("x2", "0%")
+            .attr("y2", "100%");
+        gradient.append("stop")
+            .attr("offset", "0%")
+            .attr("stop-color", "#34d399")
+            .attr("stop-opacity", 0.35);
+        gradient.append("stop")
+            .attr("offset", "100%")
+            .attr("stop-color", "#3b82f6")
+            .attr("stop-opacity", 0.08);
 
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
@@ -134,7 +187,7 @@
         // Append Area Path (behind line)
         areaPath = svg.append("path")
             .attr("class", "area")
-            .attr("fill", "rgba(59, 130, 246, 0.1)") // Semi-transparent blue
+            .attr("fill", "url(#priceGradient)")
             .attr("stroke", "none");
 
         // Append Line Path
@@ -152,6 +205,11 @@
         yAxisGroup = svg.append("g")
             .attr("class", "y-axis")
             .attr("transform", `translate(${innerWidth}, 0)`); // Right side axis
+
+        // Líneas guía horizontales para dar profundidad
+        svg.append("g")
+            .attr("class", "grid")
+            .attr("transform", `translate(0,0)`);
 
         // Current Dot
         currentDot = svg.append("circle")
@@ -223,34 +281,47 @@
         const minPrice = priceExtent[0];
         const maxPrice = priceExtent[1];
         const diff = maxPrice - minPrice;
-        const padding = Math.max(diff * 0.1, 2); // 10% padding or min 2 units
+        const padding = Math.max(diff * 0.05, maxPrice * 0.0015); // 5% o 0.15% mínimo
 
         xScale.domain(timeDomain);
         yScale.domain([minPrice - padding, maxPrice + padding]);
 
         // Update axes
-        xAxisGroup.transition().duration(100)
-            .call(d3.axisBottom(xScale).ticks(5).tickFormat(d3.timeFormat("%H:%M:%S")));
+        xAxisGroup.transition().duration(120)
+            .call(d3.axisBottom(xScale).ticks(6).tickFormat(d3.timeFormat("%H:%M")));
 
-        yAxisGroup.transition().duration(100)
+        yAxisGroup.transition().duration(120)
             .call(d3.axisRight(yScale).ticks(5).tickFormat(d => `$${d3.format(",.0f")(d)}`));
+
+        // Actualizar grid horizontal con las mismas escalas
+        svg.select(".grid")
+            .call(d3.axisLeft(yScale)
+                .tickSize(-innerWidth)
+                .tickFormat(""))
+            .selectAll("line")
+            .attr("stroke", "#e5e7eb")
+            .attr("stroke-opacity", 0.5);
 
         // Update paths with animation
         // Note: For real-time high-frequency updates, full d3 transition can be jerky or laggy.
         // Using a short duration or no transition for the path 'd' attribute is often better for "streaming" look.
         // But user asked for "animate transition". I'll use a very short one.
 
+        const last = priceData[priceData.length - 1];
+        const previous = priceData[priceData.length - 2] || last;
+        const rising = last.price >= previous.price;
+
         path.datum(priceData)
-            .transition().duration(100)
-            .attr("d", line);
+            .transition().duration(120)
+            .attr("d", line)
+            .attr("stroke", rising ? "#22c55e" : "#ef4444");
 
         areaPath.datum(priceData)
-            .transition().duration(100)
-            .attr("d", area);
+            .transition().duration(120)
+            .attr("d", area)
+            .attr("fill-opacity", 1);
 
         // Update Current Dot and Label
-        const last = priceData[priceData.length - 1];
-
         currentDot
             .attr("cx", xScale(last.time))
             .attr("cy", yScale(last.price))
@@ -260,6 +331,7 @@
             .attr("x", xScale(last.time) + 8) // Offset to right
             .attr("y", yScale(last.price))
             .text(`$${d3.format(",.2f")(last.price)}`)
+            .style("fill", rising ? "#16a34a" : "#dc2626")
             .style("opacity", 1);
     }
 
