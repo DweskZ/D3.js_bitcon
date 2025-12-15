@@ -37,47 +37,6 @@
 
 
 
-    // Escala X 
-
-    const x = d3.scaleBand()
-    .domain(data.map(d => d.categoria))
-    .range([0, width])
-    .padding(0.2);
-
-
-
-    // Escala Y
-
-    const y = d3.scaleLinear()
-    .domain([0, d3.max(data, d => d.valor)])
-    .range([height, 0]);
-
-
-    // Ejex X
-
-    g.append("g")
-    .attr("class", "axis")
-    .attr("transform", `translate(0, ${height})`)
-    .call(d3.axisBottom(x))
-    .selectAll("text")
-    .attr("transform", "rotate(-20)")
-    .style("text-anchor", "end");
-
-
-    g.append("g")
-    .attr("class", "axis")
-    .call(d3.axisLeft(y));
-
-
-    g.selectAll(".bar")
-    .data(data)
-    .enter()
-    .append("rect")
-    .attr("class", "bar")
-    .attr("x", d => x(d.categoria))
-    .attr("y", d => y(d.valor))
-    .attr("width", x.bandwidth())
-    .attr("height", d => height - y(d.valor));
     
 
   </script>
