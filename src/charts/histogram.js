@@ -1,3 +1,16 @@
+/**
+ * Histograma - Distribución de Cambios Porcentuales Diarios
+ * 
+ * Visualiza la distribución de frecuencias de los cambios diarios de precio:
+ * - Barras rojas: cambios negativos (precio bajó)
+ * - Barras verdes: cambios positivos (precio subió)
+ * - Línea azul: promedio (media) de cambios
+ * - Línea gris: punto neutro (0%)
+ * 
+ * Utilidad: Determinar si Bitcoin tiende más al alza o a la baja
+ * y la magnitud típica de variación diaria.
+ */
+
 (function () {
     const margin = { top: 20, right: 30, bottom: 60, left: 50 };
 
@@ -14,19 +27,18 @@
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
 
-        // Usar cambios porcentuales de precio
+        // Extraer cambios porcentuales diarios
         const values = data.map(d => d.priceChangePct);
 
-        // Eje X simétrico
-        const maxAbs = d3.max(values, d => Math.abs(d));
-        // Ensure we have some range even if maxAbs is 0
-        const limit = maxAbs ? Math.ceil(maxAbs) : 5;
+        // Escala simétrica alrededor de cero
+        const maxAbsolute = d3.max(values, d => Math.abs(d));
+        const limit = maxAbsolute ? Math.ceil(maxAbsolute) : 5;
 
         const xScale = d3.scaleLinear()
             .domain([-limit, limit])
             .range([0, innerWidth]);
 
-        // Generar bins
+        // Generar bins (intervalos) para el histograma
         const histogram = d3.bin()
             .domain(xScale.domain())
             .thresholds(xScale.ticks(20));
@@ -37,7 +49,7 @@
             .domain([0, d3.max(bins, d => d.length)])
             .range([innerHeight, 0]);
 
-        // Ejes
+        // Ejes con etiquetas
         svg.append("g")
             .attr("transform", `translate(0,${innerHeight})`)
             .call(d3.axisBottom(xScale).tickFormat(d => d + "%"))
@@ -47,7 +59,7 @@
             .call(d3.axisLeft(yScale))
             .attr("class", "axis y-axis");
 
-        // Barras
+        // Barras del histograma
         svg.selectAll("rect")
             .data(bins)
             .enter()
@@ -56,7 +68,7 @@
             .attr("transform", d => `translate(${xScale(d.x0)},${yScale(d.length)})`)
             .attr("width", d => Math.max(0, xScale(d.x1) - xScale(d.x0) - 1))
             .attr("height", d => innerHeight - yScale(d.length))
-            .style("fill", d => d.x0 < 0 ? "#f87171" : "#4ade80") // Red for negative, Green for positive
+            .style("fill", d => d.x0 < 0 ? "#f87171" : "#4ade80")
             .style("opacity", 0.8)
             .on("mouseover", function (event, d) {
                 d3.select(this).style("opacity", 1);
@@ -70,7 +82,7 @@
                 window.Helpers.hideTooltip();
             });
 
-        // Línea vertical en 0%
+        // Línea de referencia en cero (neutral)
         svg.append("line")
             .attr("x1", xScale(0))
             .attr("x2", xScale(0))
@@ -80,7 +92,7 @@
             .attr("stroke-width", 1)
             .attr("stroke-dasharray", "4 4");
 
-        // Línea vertical en la media
+        // Línea de media (promedio)
         const mean = d3.mean(values);
         svg.append("line")
             .attr("x1", xScale(mean))
@@ -91,7 +103,7 @@
             .attr("stroke-width", 2)
             .attr("stroke-dasharray", "2 2");
 
-        // Etiqueta media
+        // Etiqueta del promedio
         svg.append("text")
             .attr("x", xScale(mean))
             .attr("y", -5)
@@ -100,13 +112,14 @@
             .style("font-size", "10px")
             .text(`Media: ${mean.toFixed(2)}%`);
 
-        // Etiquetas Ejes
+        // Etiqueta del eje X
         svg.append("text")
             .attr("transform", `translate(${innerWidth / 2}, ${innerHeight + 35})`)
             .style("text-anchor", "middle")
             .style("fill", "#4a5568")
             .text("Cambio Porcentual Diario (%)");
 
+        // Etiqueta del eje Y
         svg.append("text")
             .attr("transform", "rotate(-90)")
             .attr("y", 0 - margin.left)

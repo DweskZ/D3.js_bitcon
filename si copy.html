@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>D3 Paso a Paso</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 30px; }
+    svg { border: 1px solid #ddd; }
+    .axis path, .axis line { stroke: #000; }
+    .bar { fill: steelblue; }
+  </style>
+</head>
+<body>
+
+  <h2>D3.js: Gráfico de barras (paso a paso)</h2>
+  <p>Meta: convertir datos → escalas → ejes → barras.</p>
+
+  <svg id="chart" width="800" height="420"></svg>
+
+  <script>
+    const data = [
+      { categoria: "Frontend", valor: 35 },
+      { categoria: "Backend", valor: 50 },
+      { categoria: "DevOps", valor: 20 },
+      { categoria: "IA", valor: 65 },
+      { categoria: "BD", valor: 40 },
+      { categoria: "Movil", valor: 30 }
+    ];
+
+    const svg = d3.select("#chart");
+    const margin = { top: 20, right: 20, bottom: 60, left: 60 };
+    const width = +svg.attr("width") - margin.left - margin.right;
+    const height = +svg.attr("height") - margin.top - margin.bottom;
+
+    const g = svg.append("g")
+      .attr("transform", `translate(${margin.left}, ${margin.top})`);
+
+
+
+    // Escala X 
+
+    const x = d3.scaleBand()
+    .domain(data.map(d => d.categoria))
+    .range([0, width])
+    .padding(0.2);
+
+
+
+    // Escala Y
+
+    const y = d3.scaleLinear()
+    .domain([0, d3.max(data, d => d.valor)])
+    .range([height, 0]);
+
+
+    // Ejex X
+
+    g.append("g")
+    .attr("class", "axis")
+    .attr("transform", `translate(0, ${height})`)
+    .call(d3.axisBottom(x))
+    .selectAll("text")
+    .attr("transform", "rotate(-20)")
+    .style("text-anchor", "end");
+
+
+    g.append("g")
+    .attr("class", "axis")
+    .call(d3.axisLeft(y));
+
+
+    g.selectAll(".bar")
+    .data(data)
+    .enter()
+    .append("rect")
+    .attr("class", "bar")
+    .attr("x", d => x(d.categoria))
+    .attr("y", d => y(d.valor))
+    .attr("width", x.bandwidth())
+    .attr("height", d => height - y(d.valor));
+    
+
+  </script>
+
+</body>
+</html>

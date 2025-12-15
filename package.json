@@ -1,0 +1,21 @@
+{
+  "name": "bitcoin-visualization",
+  "version": "1.0.0",
+  "description": "Visualización interactiva de datos de Bitcoin con D3.js",
+  "main": "index.html",
+  "scripts": {
+    "start": "http-server -p 3000 -c-1 --gzip"
+  },
+  "keywords": [
+    "bitcoin",
+    "d3js",
+    "visualization",
+    "cryptocurrency",
+    "charts"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}

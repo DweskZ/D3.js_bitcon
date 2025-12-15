@@ -363,6 +363,62 @@
                         más probable que siga otro día volátil o que el mercado se calme?).</p>
                 </div>
             </div>
+
+            <!-- Bubble Chart 3D -->
+            <div class="chart-container" style="grid-column: 1 / -1;">
+                <h2 class="chart-title">Bubble Chart 3D: Precio, Volumen y Tiempo</h2>
+                <div id="surface3D" class="chart"></div>
+                <div class="chart-explanation">
+                    <h4>Datos mostrados</h4>
+                    <p>Gráfico de burbujas en 3D que visualiza la relación entre tres variables clave del Bitcoin: <strong>Precio (eje azul)</strong>, <strong>Volumen (eje púrpura)</strong> y <strong>Tiempo (eje verde)</strong>. Cada burbuja representa un día, cuyo tamaño codifica la <strong>volatilidad diaria</strong> y el color representa si el precio <strong>subió (verde) o bajó (rojo)</strong>.</p>
+                    <h4>Interpretación</h4>
+                    <p>Observa cómo se distribuyen las burbujas en el espacio 3D: las más grandes y volátiles suelen aparecer en momentos de cambio de precio significativo. Las burbujas verdes (precio sube) y rojas (precio baja) te permiten identificar tendencias. La progresión temporal (línea gris) conecta los días consecutivos para mostrar la evolución del mercado.</p>
+                    <h4>Interactividad</h4>
+                    <p>Arrastra el mouse para rotar la visualización desde cualquier ángulo. Pasa el cursor sobre cualquier burbuja para ver un tooltip con: precio exacto, volumen total, volatilidad calculada y cambio porcentual del día. La línea gris de progresión temporal ayuda a seguir la secuencia de eventos.</p>
+                    <h4>Fundamento Técnico</h4>
+                    <p>El gráfico utiliza proyección isométrica para convertir coordenadas 3D a 2D manteniendo la perspectiva visual. Las burbujas se proyectan desde espacios normalizados: X ∈ [precio_mín, precio_máx], Y ∈ [volumen_mín, volumen_máx], Z ∈ [tiempo_inicial, tiempo_final]. El z-ordering asegura que las burbujas más cercanas (mayor profundidad) aparezcan al frente. Tamaño = (volatilidad/volatilidad_máx) × 12 + 3. Todo en D3.js puro con SVG.</p>
+                </div>
+            </div>
+
+            <!-- Volume Profile 3D (Recomendado) -->
+            <div class="chart-container" style="grid-column: 1 / -1; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border: 2px solid #3b82f6;">
+                <h2 class="chart-title" style="color: #60a5fa; border-bottom-color: #3b82f6;">Volume Profile 3D: Distribución Precio-Volumen</h2>
+                <div id="volumeProfile3D" class="chart" style="min-height: 500px;"></div>
+                <div class="chart-explanation" style="background: rgba(15, 23, 42, 0.5); border-color: #475569; color: #cbd5e1;">
+                    <h4 style="color: #f1f5f9;">Descripción Ejecutiva</h4>
+                    <p><strong style="color: #60a5fa;">El ÚNICO gráfico que muestra DÓNDE se negoció el volumen:</strong> A diferencia de otros gráficos que solo muestran "cuánto" volumen, este muestra "a qué PRECIOS" se concentró la negociación.</p>
+                    
+                    <h4 style="color: #f1f5f9;">¿Por Qué es Valioso para Bitcoin?</h4>
+                    <p>
+                        <strong>POC (Point of Control):</strong> Identifica el precio con más volumen, representando la zona de equilibrio del mercado.<br/>
+                        <strong>Huecos de volumen:</strong> Zonas con poco volumen donde el precio atraviesa rápidamente (resistencias débiles).<br/>
+                        <strong>Muros de volumen:</strong> Zonas con mucho volumen donde el precio tiende a consolidarse (soportes fuertes).<br/>
+                        <strong>Divergencias precio-volumen:</strong> Cuando el precio sube pero el volumen se concentra en niveles inferiores, indica posible reversión.<br/>
+                        <strong>Contexto temporal:</strong> Visualización de cómo cambia la distribución de volumen día a día.
+                    </p>
+                    
+                    <h4 style="color: #f1f5f9;">Interpretación Visual</h4>
+                    <p style="color: #cbd5e1;">
+                        <strong>Barras largas (profundas):</strong> Indican alto volumen negociado a ese nivel de precio, representando zonas importantes.<br/>
+                        <strong>Barras cortas:</strong> Bajo volumen donde el precio transita rápidamente sin consolidación.<br/>
+                        <strong>Color verde:</strong> Días donde el precio cerró al alza.<br/>
+                        <strong>Color rojo:</strong> Días donde el precio cerró a la baja.<br/>
+                        <strong>Línea azul punteada:</strong> Trayectoria de evolución del precio de cierre.
+                    </p>
+                    
+                    <h4 style="color: #f1f5f9;">Caso de Uso Real</h4>
+                    <p style="color: #cbd5e1;">
+                        Un trader ve que el precio de Bitcoin subió de $95,000 a $98,000, pero el VOLUMEN Profile muestra que el 70% del volumen se negoció entre $95,000-$96,000.<br/><br/>
+                        <strong style="color: #60a5fa;">Conclusión:</strong> La subida a $98,000 fue con poco volumen = débil = probable retroceso a $95,000-$96,000 donde está el verdadero interés.
+                    </p>
+                    
+                    <h4 style="color: #f1f5f9;">Interactividad</h4>
+                    <p style="color: #cbd5e1;">
+                        <strong>Rotación 3D:</strong> Click y arrastre del mouse para visualizar desde diferentes ángulos.<br/>
+                        <strong>Información detallada:</strong> Posicione el cursor sobre las barras para ver precio exacto, volumen y nivel de distribución.
+                    </p>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -385,6 +441,8 @@
     <script src="src/charts/radarChart.js"></script>
     <script src="src/charts/waterfall.js"></script>
     <script src="src/charts/sankey.js"></script>
+    <script src="src/charts/bubbleChart3D.js"></script>
+    <script src="src/charts/volumeProfile3D.js"></script>
     <script src="src/charts/realtimeWidget.js"></script>
     <script src="src/app.js"></script>
 </body>

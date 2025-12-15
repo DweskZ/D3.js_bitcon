@@ -17,7 +17,9 @@ const CONFIG = {
         kde: { id: 'kde', label: 'Densidad de Precios' },
         radarChart: { id: 'radarChart', label: 'Métricas Semanales' },
         waterfall: { id: 'waterfall', label: 'Acción de Precio Diaria' },
-        sankey: { id: 'sankey', label: 'Transiciones de Volatilidad' }
+        sankey: { id: 'sankey', label: 'Transiciones de Volatilidad' },
+        surface3D: { id: 'surface3D', label: 'Superficie 3D' },
+        volumeProfile3D: { id: 'volumeProfile3D', label: 'Volume Profile 3D ⭐' }
     }
 };
 
@@ -332,6 +334,24 @@ function renderAllCharts() {
             '#sankey',
             AppState.data,
             { width: getContainerWidth(), height: 400 }
+        );
+    }
+
+    // 9. Bubble Chart 3D (Precio × Volumen × Tiempo) - usamos datos diarios (1 burbuja = 1 día)
+    if (window.Charts.BubbleChart3D) {
+        window.Charts.BubbleChart3D.render(
+            '#surface3D',
+            AppState.data,
+            { width: getContainerWidth(), height: 500 }
+        );
+    }
+
+    // 10. Volume Profile 3D (Análisis de distribución precio-volumen)
+    if (window.Charts.VolumeProfile3D) {
+        window.Charts.VolumeProfile3D.render(
+            '#volumeProfile3D',
+            AppState.data,
+            { width: getContainerWidth(), height: 600 }
         );
     }
 }

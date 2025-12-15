@@ -1,55 +1,93 @@
+/**
+ * Realtime Widget - Gráfico en VIVO con WebSocket de Binance
+ * 
+ * CARACTERÍSTICAS:
+ * ==================
+ * ✓ Datos en tiempo real: Actualización por cada trade (ticks de Binance)
+ * ✓ Histórico: 24 horas de datos por minuto como base inicial
+ * ✓ Visualización: Línea + área rellena con gradiente
+ * ✓ Color dinámico: Verde si sube, Rojo si baja
+ * ✓ Estado: Indicador de conexión (verde=conectado, rojo=error)
+ * ✓ Interactividad: Tooltip con precio/hora al pasar mouse
+ * 
+ * DATOS QUE MUESTRA:
+ * ===================
+ * 1. Precio actual (abajo a la izquierda)
+ * 2. Cambio % desde el inicio de la sesión
+ * 3. Línea de precio en tiempo real
+ * 4. Punto verde/rojo en el último precio
+ * 5. Estado de conexión WebSocket
+ * 
+ * NOTA: Este widget es especial porque tiene estado global (socket, priceData).
+ * No sigue patrón stateless como otros charts, por eso se queda con IIFE.
+ */
+
 (function () {
+    'use strict';
+
+    // ==================== ESTADO GLOBAL ====================
     let socket;
     let priceData = [];
-    // Ventana visible: 24h de histórico + tiempo real
-    const HISTORY_WINDOW = 24 * 60 * 60 * 1000; // 24 horas
-    // Si quieres menos ventana visible, reduce este valor (p. ej. 6h)
+    const HISTORY_WINDOW = 24 * 60 * 60 * 1000; // 24 horas de ventana visible
     const LIVE_WINDOW = HISTORY_WINDOW;
     let currentPrice = 0;
-    let initialPrice = null; // Precio de referencia del histórico cargado
+    let initialPrice = null;
 
     // DOM Elements
     const statusDot = document.getElementById('wsStatus');
     const statusText = document.getElementById('wsStatusText');
     const priceChangeEl = document.getElementById('price-change');
 
+    // ==================== FUNCIONES DE ESTADO ====================
+
+    /**
+     * Actualiza indicador visual de estado de conexión WebSocket.
+     * @param {string} status - 'connecting', 'open', 'closed', 'error'
+     */
     function setWsStatus(status) {
         if (!statusDot || !statusText) return;
 
         switch (status) {
             case 'connecting':
-                statusDot.style.background = '#eab308'; // Yellow
+                statusDot.style.background = '#eab308';
                 statusText.innerText = 'Conectando...';
                 statusText.style.color = '#ca8a04';
                 break;
             case 'open':
-                statusDot.style.background = '#22c55e'; // Green
+                statusDot.style.background = '#22c55e';
                 statusText.innerText = 'Conectado a Binance WebSocket';
                 statusText.style.color = '#15803d';
                 break;
             case 'closed':
             case 'error':
-                statusDot.style.background = '#ef4444'; // Red
+                statusDot.style.background = '#ef4444';
                 statusText.innerText = 'Desconectado';
                 statusText.style.color = '#b91c1c';
                 break;
         }
     }
 
+    // ==================== INICIALIZACIÓN ====================
+
+    /**
+     * Inicializa el widget: carga histórico y abre WebSocket.
+     */
+
     async function init() {
         setWsStatus('connecting');
-
-        // 1) Semilla de 24h: último close por minuto (klines)
         try {
             await fetchHistoricalData();
         } catch (err) {
             console.warn('No se pudo cargar histórico inicial:', err);
         }
-
-        // 2) Conectar WebSocket para ticks en tiempo real
         initSocket();
     }
 
+    /**
+     * Conecta WebSocket de Binance para recibir ticks de precios en tiempo real.
+     * Stream: wss://stream.binance.com:9443/ws/btcusdt@trade
+     * Actualiza priceData cada tick, limpia ventana de tiempo y redibuja.
+     */
     function initSocket() {
         socket = new WebSocket('wss://stream.binance.com:9443/ws/btcusdt@trade');
 
@@ -60,7 +98,7 @@
         socket.onmessage = function (event) {
             const message = JSON.parse(event.data);
             const price = parseFloat(message.p);
-            const time = message.T; // Event time
+            const time = message.T;
 
             if (initialPrice === null) {
                 initialPrice = price;
@@ -69,19 +107,18 @@
             currentPrice = price;
             updatePriceDisplay(price);
 
-            // Add to data array
+            // Agregar nuevo tick al array
             priceData.push({
                 time: new Date(time),
                 price: price
             });
 
-            // Trim data (Time-based Window)
+            // Mantener solo ventana de tiempo (descartar datos antiguos)
             const cutoff = new Date().getTime() - LIVE_WINDOW;
             while (priceData.length > 0 && priceData[0].time.getTime() < cutoff) {
                 priceData.shift();
             }
 
-            // Update chart
             updateChart();
         };
 
@@ -95,8 +132,14 @@
         };
     }
 
+    /**
+     * Carga 24 horas de histórico (klines de 1 minuto) desde Binance API.
+     * Forma la base inicial antes de conectar WebSocket.
+     * @throws {Error} Si falla descarga de API
+     */
+
     async function fetchHistoricalData() {
-        const limit = 1440; // 24h en intervalos de 1m
+        const limit = 1440;
         const url = `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=${limit}`;
 
         const res = await fetch(url);
@@ -104,8 +147,8 @@
         const klines = await res.json();
 
         priceData = klines.map(k => ({
-            time: new Date(k[0]), // open time
-            price: parseFloat(k[4]) // close price
+            time: new Date(k[0]),
+            price: parseFloat(k[4])
         }));
 
         if (priceData.length) {
@@ -116,6 +159,10 @@
         }
     }
 
+    /**
+     * Actualiza display de precio actual y cambio porcentual.
+     * @param {number} price - Precio actual en USD
+     */
     function updatePriceDisplay(price) {
         const el = document.getElementById('current-price');
         if (el) {
@@ -125,18 +172,27 @@
         if (initialPrice !== null && priceChangeEl) {
             const change = ((price - initialPrice) / initialPrice) * 100;
             const sign = change >= 0 ? '+' : '';
-            const color = change >= 0 ? '#16a34a' : '#dc2626'; // Green or Red
+            const color = change >= 0 ? '#16a34a' : '#dc2626';
             priceChangeEl.innerText = `${sign}${change.toFixed(2)}%`;
             priceChangeEl.style.color = color;
         }
     }
 
-    // D3 Setup
-    let svg, xScale, yScale, line, area, path, areaPath, xAxisGroup, yAxisGroup, currentDot, currentPriceLabel;
-    const margin = { top: 20, right: 80, bottom: 30, left: 30 }; // Más espacio a la izquierda para etiquetas
+    // ==================== D3.JS SETUP & RENDERING ====================
 
+    // Variables de D3: svg, escalas, paths, etc. (estado de visualización)
+    let svg, xScale, yScale, line, area, path, areaPath, xAxisGroup, yAxisGroup, currentDot, currentPriceLabel;
+    const margin = { top: 20, right: 80, bottom: 30, left: 30 };
+
+    /**
+     * Inicializa visualización D3: SVG, escalas, gradientes, ejes, interactividad.
+     * Se ejecuta una sola vez. Luego updateChart() anima cambios.
+     * @param {string} selector - Selector CSS para contenedor
+     * @param {Array} initialData - Datos iniciales (no se usan, priceData es global)
+     * @param {Object} options - { width, height }
+     */
     function render(selector, initialData, { width, height }) {
-        // Initial setup only
+        // Only initialize once
         if (svg) return;
 
         d3.select(selector).selectAll("*").remove();
@@ -148,7 +204,7 @@
             .append("g")
             .attr("transform", `translate(${margin.left},${margin.top})`);
 
-        // Gradiente suave para el área (verde si sube, rojo si baja)
+        // ===== Gradiente =====
         const defs = svg.append("defs");
         const gradient = defs.append("linearGradient")
             .attr("id", "priceGradient")
@@ -168,58 +224,61 @@
         const innerWidth = width - margin.left - margin.right;
         const innerHeight = height - margin.top - margin.bottom;
 
+        // ===== Escalas =====
         xScale = d3.scaleTime().range([0, innerWidth]);
         yScale = d3.scaleLinear().range([innerHeight, 0]);
 
-        // Define Line
+        // ===== Generadores de Path =====
+        // Línea del precio
         line = d3.line()
             .x(d => xScale(d.time))
             .y(d => yScale(d.price))
             .curve(d3.curveMonotoneX);
 
-        // Define Area
+        // Área bajo la línea
         area = d3.area()
             .x(d => xScale(d.time))
             .y0(innerHeight)
             .y1(d => yScale(d.price))
             .curve(d3.curveMonotoneX);
 
-        // Append Area Path (behind line)
+        // ===== Elementos SVG =====
+        // Área rellena
         areaPath = svg.append("path")
             .attr("class", "area")
             .attr("fill", "url(#priceGradient)")
             .attr("stroke", "none");
 
-        // Append Line Path
+        // Línea de precio
         path = svg.append("path")
             .attr("class", "line")
             .attr("fill", "none")
             .attr("stroke", "#3b82f6")
             .attr("stroke-width", 2);
 
-        // Axes groups
+        // Ejes
         xAxisGroup = svg.append("g")
             .attr("class", "x-axis")
             .attr("transform", `translate(0,${innerHeight})`);
 
         yAxisGroup = svg.append("g")
             .attr("class", "y-axis")
-            .attr("transform", `translate(${innerWidth}, 0)`); // Right side axis
+            .attr("transform", `translate(${innerWidth}, 0)`);
 
-        // Líneas guía horizontales para dar profundidad
+        // Grid horizontal
         svg.append("g")
             .attr("class", "grid")
             .attr("transform", `translate(0,0)`);
 
-        // Current Dot
+        // Punto del precio actual
         currentDot = svg.append("circle")
             .attr("r", 4)
             .attr("fill", "#3b82f6")
             .attr("stroke", "#fff")
             .attr("stroke-width", 2)
-            .style("opacity", 0); // Hidden initially
+            .style("opacity", 0);
 
-        // Current Price Label on Chart
+        // Etiqueta del precio actual
         currentPriceLabel = svg.append("text")
             .attr("x", 10)
             .attr("dy", "0.35em")
@@ -228,10 +287,10 @@
             .style("fill", "#3b82f6")
             .style("opacity", 0);
 
-        // Tooltip Overlay
+        // ===== Interactividad: Tooltip =====
         const tooltip = d3.select("#tooltip");
 
-        // Transparent rect for capturing mouse events
+        // Área transparente para capturar mouse events
         svg.append("rect")
             .attr("width", innerWidth)
             .attr("height", innerHeight)
@@ -243,7 +302,7 @@
                 const [mx, my] = d3.pointer(event);
                 const date = xScale.invert(mx);
 
-                // Find nearest data point
+                // Encontrar punto más cercano
                 const bisect = d3.bisector(d => d.time).left;
                 const index = bisect(priceData, date, 1);
                 const d0 = priceData[index - 1];
@@ -264,36 +323,38 @@
                 tooltip.style("opacity", 0);
             });
 
-        init(); // Start WebSocket
+        init();
     }
-
+    /**
+     * Anima cambios en el gráfico después de recibir nuevo tick.
+     * Actualiza dominios de escalas, ejes, línea, área, punto y color.
+     * Se llama 50+ veces por segundo en tiempo real.
+     */
     function updateChart() {
         if (!svg || priceData.length < 2) return;
 
         const innerWidth = xScale.range()[1];
         const innerHeight = yScale.range()[0];
 
-        // Update domains
+        // ===== Calcular dominios =====
         const timeDomain = d3.extent(priceData, d => d.time);
-
-        // Calculate Y domain with padding
         const priceExtent = d3.extent(priceData, d => d.price);
         const minPrice = priceExtent[0];
         const maxPrice = priceExtent[1];
         const diff = maxPrice - minPrice;
-        const padding = Math.max(diff * 0.05, maxPrice * 0.0015); // 5% o 0.15% mínimo
+        const padding = Math.max(diff * 0.05, maxPrice * 0.0015);
 
         xScale.domain(timeDomain);
         yScale.domain([minPrice - padding, maxPrice + padding]);
 
-        // Update axes
+        // ===== Actualizar ejes =====
         xAxisGroup.transition().duration(120)
             .call(d3.axisBottom(xScale).ticks(6).tickFormat(d3.timeFormat("%H:%M")));
 
         yAxisGroup.transition().duration(120)
             .call(d3.axisRight(yScale).ticks(5).tickFormat(d => `$${d3.format(",.0f")(d)}`));
 
-        // Actualizar grid horizontal con las mismas escalas
+        // ===== Grid horizontal =====
         svg.select(".grid")
             .call(d3.axisLeft(yScale)
                 .tickSize(-innerWidth)
@@ -302,15 +363,12 @@
             .attr("stroke", "#e5e7eb")
             .attr("stroke-opacity", 0.5);
 
-        // Update paths with animation
-        // Note: For real-time high-frequency updates, full d3 transition can be jerky or laggy.
-        // Using a short duration or no transition for the path 'd' attribute is often better for "streaming" look.
-        // But user asked for "animate transition". I'll use a very short one.
-
+        // ===== Determinar tendencia (color) =====
         const last = priceData[priceData.length - 1];
         const previous = priceData[priceData.length - 2] || last;
         const rising = last.price >= previous.price;
 
+        // ===== Animar línea y área =====
         path.datum(priceData)
             .transition().duration(120)
             .attr("d", line)
@@ -321,19 +379,22 @@
             .attr("d", area)
             .attr("fill-opacity", 1);
 
-        // Update Current Dot and Label
+        // ===== Actualizar punto y etiqueta del precio actual =====
         currentDot
             .attr("cx", xScale(last.time))
             .attr("cy", yScale(last.price))
             .style("opacity", 1);
 
         currentPriceLabel
-            .attr("x", xScale(last.time) + 8) // Offset to right
+            .attr("x", xScale(last.time) + 8)
             .attr("y", yScale(last.price))
             .text(`$${d3.format(",.2f")(last.price)}`)
             .style("fill", rising ? "#16a34a" : "#dc2626")
             .style("opacity", 1);
     }
+
+    // ==================== EXPORTAR ====================
+    // Exportar función render para uso desde app.js
 
     window.Charts.RealtimeWidget = { render };
 })();
