@@ -1,45 +1,60 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <title>D3 Paso a Paso</title>
-  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>D3 Demo - Barras</title>
   <style>
-    body { font-family: Arial, sans-serif; padding: 30px; }
-    svg { border: 1px solid #ddd; }
-    .axis path, .axis line { stroke: #000; }
-    .bar { fill: steelblue; }
+    body { font-family: system-ui, Arial; margin: 24px; }
+    .tooltip{
+      position: absolute;
+      pointer-events: none;
+      background: rgba(0,0,0,.8);
+      color: white;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      transform: translate(-50%, -120%);
+      display: none;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
-
-  <h2>D3.js: Gráfico de barras (paso a paso)</h2>
-  <p>Meta: convertir datos → escalas → ejes → barras.</p>
+  <h2>Ventas por mes (D3.js)</h2>
+  <p>Hover en una barra para ver el valor.</p>
 
   <svg id="chart" width="800" height="420"></svg>
+  <div id="tooltip" class="tooltip"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
   <script>
+    // 1) Datos 
     const data = [
-      { categoria: "Frontend", valor: 35 },
-      { categoria: "Backend", valor: 50 },
-      { categoria: "DevOps", valor: 20 },
-      { categoria: "IA", valor: 65 },
-      { categoria: "BD", valor: 40 }
+      { mes: "Ene", ventas: 20 },
+      { mes: "Feb", ventas: 35 },
+      { mes: "Mar", ventas: 25 },
+      { mes: "Abr", ventas: 42 },
+      { mes: "May", ventas: 30 },
+      { mes: "Jun", ventas: 55 },
+      
     ];
 
+    // 2) Setup
     const svg = d3.select("#chart");
-    const margin = { top: 20, right: 20, bottom: 60, left: 60 };
-    const width = +svg.attr("width") - margin.left - margin.right;
-    const height = +svg.attr("height") - margin.top - margin.bottom;
+    const tooltip = d3.select("#tooltip");
+
+    const width = +svg.attr("width");
+    const height = +svg.attr("height");
+
+    const margin = { top: 20, right: 20, bottom: 50, left: 60 };
+    const innerW = width - margin.left - margin.right;
+    const innerH = height - margin.top - margin.bottom;
 
     const g = svg.append("g")
-      .attr("transform", `translate(${margin.left}, ${margin.top})`);
+      .attr("transform", `translate(${margin.left},${margin.top})`);
 
-
-
-    
 
   </script>
-
 </body>
 </html>
